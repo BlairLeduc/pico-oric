@@ -297,14 +297,15 @@ From `hardware-notes.md` §10. Each one cost real debugging time on a sibling:
   then a DS3231 on GP4/GP5 in the settings file's `timezone` (a POSIX TZ
   string, `tz.c`; UTC by default), then 2026-01-01 00:00. The chip is read
   once, at boot, and only with `PICO_ORIC_UART=OFF`: the development build
-  has UART1 on its pins. Neither clock is ever set. The owner ran it on a
-  Plus 2 on 2026-12-19 and reported that it works; which clock dated the
-  files was not recorded.
+  has UART1 on its pins. Neither clock is ever set. Verified by the
+  owner on a Plus 2 on 2026-12-19: a file dated from the DS3231 in
+  `timezone`, and one from the shell's clock.
 - **The `.uf2` describes itself** (`info.c`, design.md §4.1): name, version,
   description and build date as binary info, for `picotool info` and the
   shell's `uf2info`. The version and date come from `cmake/version.cmake` at
   build time. Keep a description in `CMakeLists.txt` to 30 characters, and
-  give one to any new image.
+  give one to any new image. `uf2info` checked in the shell by the owner,
+  2026-12-19.
 - **The shell's command line** (design.md §10.8): `card_boot` reads and
   removes `/.shell/args`, and `-t` and `-d` win over the file and the build
   for that one start. Never write them into the `settings_t` the menu saves

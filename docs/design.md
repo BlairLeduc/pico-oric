@@ -383,7 +383,8 @@ info (`info.c`), which `picotool info` and the PicoCalc shell's `uf2info`
 show. The version and the date are taken at build time by `version.cmake`,
 since the SDK's own date goes stale in an incremental build. Both builds were
 read back on the workstation with `picotool` and with the shell's own reader
-(its `bininfo.c`).
+(its `bininfo.c`), and the owner checked the build that ships with `uf2info`
+in the shell on a Plus 2 on 2026-12-19.
 
 ### 4.2 The core API
 
@@ -1060,10 +1061,10 @@ the chip.
 With neither clock, the stamp is 2026-01-01 00:00, the date `FF_FS_NORTC`
 gave before. `test_ds3231` checks the decoding against `gmtime` across
 2000–2199, and that what is not a time is refused; `test_tz` checks the
-zones against the system's `localtime` over 2000–2037. The owner ran the
-build that ships on a Plus 2 on 2026-12-19, with `timezone` set, and reported
-that it works; which clock dated the files was not recorded
-(`docs/milestones.md`). Not checked: the fixed date.
+zones against the system's `localtime` over 2000–2037. Verified by the owner
+on a Plus 2 on 2026-12-19, with the build that ships: a file dated from the
+DS3231 in the `timezone` set, and one dated from the shell's clock. Not
+checked: the fixed date.
 
 ### 10.2 ROMs
 
