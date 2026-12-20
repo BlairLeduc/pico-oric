@@ -293,6 +293,24 @@ From `hardware-notes.md` §10. Each one cost real debugging time on a sibling:
   write POWMAN scratch 0–2: the shell owns them. Verified on a Plus 2 on
   2026-10-28: settings saved, *Exit to shell*, and the file's time correct
   in the shell; with no card, *Exit to shell* refused.
+- **The files' time** (`rtc.c`, design.md §10.1): the shell's clock first,
+  then a DS3231 on GP4/GP5 in the settings file's `timezone` (a POSIX TZ
+  string, `tz.c`; UTC by default), then 2026-01-01 00:00. The chip is read
+  once, at boot, and only with `PICO_ORIC_UART=OFF`: the development build
+  has UART1 on its pins. Neither clock is ever set. Verified by the
+  owner on a Plus 2 on 2026-12-19: a file dated from the DS3231 in
+  `timezone`, and one from the shell's clock.
+- **The `.uf2` describes itself** (`info.c`, design.md §4.1): name, version,
+  description and build date as binary info, for `picotool info` and the
+  shell's `uf2info`. The version and date come from `cmake/version.cmake` at
+  build time. Keep a description in `CMakeLists.txt` to 30 characters, and
+  give one to any new image. `uf2info` checked in the shell by the owner,
+  2026-12-19.
+- **The shell's command line** (design.md §10.8): `card_boot` reads and
+  removes `/.shell/args`, and `-t` and `-d` win over the file and the build
+  for that one start. Never write them into the `settings_t` the menu saves
+  from. `-t` and `-d` checked by the owner on a Plus 2, 2026-11-06;
+  the refusals on the menu's row not yet.
 - **Core 0 never calls `printf` once the guest runs.** It logs into a ring
   that core 1 drains.
 - No flash writes: settings go to a text file on the card, written through

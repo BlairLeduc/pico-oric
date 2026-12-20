@@ -21,6 +21,7 @@
 #include "mfmdisk.h"
 #include "oric.h"
 #include "romset.h"
+#include "tz.h"
 
 /* Where a bare tape or disc name in the file is looked for (§10.1). */
 #define SETTINGS_TAPE_DIR "/oric/tapes"
@@ -41,6 +42,10 @@ typedef struct {
                                panel's own, and a save keeps the file's */
     /* Tape by the trap (§10.3), or off: at signal level (§10.4). */
     bool       fast_tape;
+
+    /* The zone a DS3231's time is stamped on files in (§10.1), UTC by
+     * default. The shell's clock brings its own offset. */
+    tz_t       timezone;
 
     /* A layout's name, uppercase; "" is the standard map (§9.4). */
     char       layout[ORIC_KEYMAP_NAME_LEN + 1];
@@ -72,8 +77,9 @@ settings_status_t settings_parse(settings_t *s, const char *text, size_t len,
                                  unsigned *line);
 const char *settings_status_str(settings_status_t st);
 
-/* *s written into the file's text, for the menu's save (§12). The text
- * is edited, not regenerated (EL §8.7):
+/* *s written into the file's text, for the menu's save (§12). timezone
+ * is the file's alone: its line is copied as it stands, right or wrong.
+ * The text is edited, not regenerated (EL §8.7):
  *
  *   - a key the file already gives keeps its line, its place, its
  *     indentation and its comment; only the value changes, and not even

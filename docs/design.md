@@ -358,10 +358,12 @@ src/core/    config.h  hot.h  m6502.c  via6522.c  ay8912.c  ula.c  oric.c
              keymatrix.c  keymap_picocalc.c  keylayout.c
              tap.c  tape.c  cassette.c  wd1793.c  microdisc.c  mfmdisk.c
              snapshot.c  settings.c  status.c  romset.c  sha1.c  shot.c
+             fattime.c  calendar.c  ds3231.c  tz.c
 src/port/    main.c  core0.c  core1.c  park.c  handoff.c  menu.c  board.c
              lcd.c  display.c  southbridge.c  kbd.c  audio.c  log.c  sd.c
              diskio.c  storage.c  card.c  roms.c  tapeio.c  discio.c  snapio.c
-             settingsio.c  keymapio.c  shotio.c  textpage.c
+             settingsio.c  keymapio.c  shotio.c  textpage.c  shellargs.c
+             rtc.c  info.c
 src/bench/   bench.c (M2)
 test/host/   one binary per area; test_util.h (CHECK, TEST_DONE); guest.c; golden/
 test/asm/    6502_decimal_test.s (Clark), oric_test_rom.s (§13.3)
@@ -374,6 +376,15 @@ cmake/       pico_sdk_import.cmake  version.cmake
 Build options: `-DPICO_ORIC_HOST=ON` for the host build,
 `-DPICO_ORIC_UART=OFF` for the build that ships, `PICO_ORIC_RAM_TIER`, and
 `PICO_ORIC_BOOT_*` (`BOOT_TAPE`, `BOOT_DISC`, `BOOT_ROM`, `BOOT_RAM`).
+
+**What the image says of itself**, since 2026-12-19: each `.uf2` carries its
+name, version, a one-line description and the build date as the SDK's binary
+info (`info.c`), which `picotool info` and the PicoCalc shell's `uf2info`
+show. The version and the date are taken at build time by `version.cmake`,
+since the SDK's own date goes stale in an incremental build. Both builds were
+read back on the workstation with `picotool` and with the shell's own reader
+(its `bininfo.c`), and the owner checked the build that ships with `uf2info`
+in the shell on a Plus 2 on 2026-12-19.
 
 ### 4.2 The core API
 
@@ -462,6 +473,8 @@ newer and already-split one, and the **6502 and VIA from pico-atom**:
 | pico-ace | `core/snappool.*` | the pool and its 100,000-step test. Only the snapshot struct changes |
 | pico-ace | `core/status.*`, `core/shot.*`, `port/shotio.*` | perf/status lines; F6 screenshots as BMP |
 | pico-ace | `core/hot.h`, `core/sha1.*` | SRAM tiers by section name; SHA-1, now used in firmware for ROMs |
+| pico-ace | `core/fattime.*`, `calendar.*`, `ds3231.*`, `tz.*`, `port/rtc.*` | the time files are stamped with (§10.1), with their tests |
+| pico-ace | `port/info.c` | the version and build date in the `.uf2` (§4.1) |
 | pico-ace | `tools/*`, `cmake/*`, `.github/workflows/ci.yml` | build, flash, UART capture, typing, perf, soak, SWD counters; version from `git describe` |
 
 **Adapt.** The structure carries over and the guest parts change:
@@ -1018,19 +1031,40 @@ the survey undercounts; the BASIC scan covers part of that.
 The same shape as `/atom/` and `/ace/`, so the three can share a card.
 
 A file is stamped with the **PicoCalc shell's time** (`get_fattime()` in
-`diskio.c`, `fattime.c`), as pico-atom's and pico-ace's are. The shell
+`rtc.c`, `fattime.c`), as pico-atom's and pico-ace's are. The shell
 keeps UTC in the RP2350's always-on timer, which survives its reboot into
 the emulator, and its local offset in POWMAN's scratch registers;
 `picocalc_shell_time()` reads both. The stamp is local time at the offset
-the shell had when it started the emulator. With no clock set (a power-on
-that started the emulator without the shell, or a copy installed from
-BOOTSEL), it is 2026-01-01 00:00, the date `FF_FS_NORTC` gave before. The
-calendar is pico-ace's, in the core, and `test_fattime` checks it against
+the shell had when it started the emulator. The emulator only reads the
+clock and never sets it. The calendar is pico-ace's, in the core
+(`calendar.c`), and `test_fattime` checks it against
 the system's `gmtime` across FAT's 1980–2107. Verified on a Plus 2 on
 2026-10-28: with the emulator started from the shell, Save settings wrote
 the settings file, and back in the shell its date and time were correct.
-Not checked: the unset clock's fixed date, and a stamp after the shell's
-offset has changed.
+Not checked: a stamp after the shell's offset has changed.
+
+With the shell's clock not set (a power-on that started the emulator
+without the shell, or a copy installed from BOOTSEL), the time comes from
+a **DS3231** if one is fitted on `i2c0` at GP4 and GP5 (HW §1.1), since
+2026-12-19, as pico-atom's and pico-ace's do. The chip holds UTC, as the
+shell writes it, and the shell's offset is not known then, so the settings
+file's `timezone` (§10.7) gives the zone, UTC by default. It is a POSIX TZ
+string, as the shell's `TZ` is, so daylight-saving time follows the date
+(`tz.c`). It does not touch the shell's time, which has its own offset. A
+chip whose OSF bit says it lost the time is not believed, and neither are
+registers that are not a date. The chip is read once, on core 1 before the
+card is mounted, and the microsecond timer runs on from there. If either
+pin is held low, the bus is not idle or is not a bus, and nothing is
+driven. The development build has UART1 on those pins and never looks for
+the chip.
+
+With neither clock, the stamp is 2026-01-01 00:00, the date `FF_FS_NORTC`
+gave before. `test_ds3231` checks the decoding against `gmtime` across
+2000–2199, and that what is not a time is refused; `test_tz` checks the
+zones against the system's `localtime` over 2000–2037. Verified by the owner
+on a Plus 2 on 2026-12-19, with the build that ships: a file dated from the
+DS3231 in the `timezone` set, and one dated from the shell's clock. Not
+checked: the fixed date.
 
 ### 10.2 ROMs
 
@@ -1365,8 +1399,56 @@ pico-ace's `settings.c` and rewriter with the Oric's keys: `rom` (`1.0`,
 `1.1`), `ram` (`16`, `48`), `microdisc` (`off`, `on`), `vsync_hack` (`off`,
 `on`; M16), `drive0`–`drive3` (`1x42`, `2x42`, `1x82`, `2x82`, sides by
 tracks; §10.5), `volume`, `perf`, `status`, `backlight`, `layout`,
-`fast_tape`, `boot_tape`, `boot_disc`.
-EL §8.7's rules unchanged; build-time `PICO_ORIC_BOOT_*` win.
+`fast_tape`, `boot_tape`, `boot_disc`, and `timezone` (a POSIX TZ string,
+such as `EST5EDT` or `GMT0BST,M3.5.0/1,M10.5.0`, default UTC: the zone a
+DS3231's time is stamped on files in, §10.1; 2026-12-19).
+EL §8.7's rules unchanged; build-time `PICO_ORIC_BOOT_*` win. The menu does
+not set `timezone`, so a save leaves its line as it stands, right or wrong,
+and a refused one stays named until the file is corrected.
+
+### 10.8 The shell's command line
+
+The PicoCalc shell starts a program that declares it takes arguments
+(`PICOCALC_SHELL_TAKES_ARGS`, in `main.c`) and leaves it `/.shell/args`:
+
+```
+/home>pico-oric -t game.tap -d game.dsk
+C:\HOME>PICO-ORIC /T GAME.TAP /D GAME.DSK
+```
+
+The shell's design (its §3.5) settles the channel and the options: `-t` and
+`-d`, each file found from the user's directory and given to the program as a
+full path. What this project decided (2026-11-05, not yet confirmed by the
+owner):
+
+- **The boot's job reads and removes the file** (`card_boot`, `args_take`), first
+  in the mount, whatever the settings say. Removed even if it is not for this
+  program. Started any other way there is no file, and the boot is as before.
+- **A word is never dropped silently.** The shell refuses a program that does
+  not declare, so this program should not then ignore what it was given. A
+  bare name, an unknown option, an option with no file and a path that cannot be
+  made are each named on the menu's bottom row, as a line of the settings file
+  is. The words after an option's file are not a problem, since `-t *.tap` gives each
+  match and the first is taken (`shellargs.c`).
+- **Arguments win** over the settings file and over a build's
+  `PICO_ORIC_BOOT_TAPE` and `_DISC`: they were typed for this start.
+- **`-d` turns the Microdisc on for this start**, as a disc means nothing
+  without it. It is refused by name on a 16K machine, as the Machine page refuses
+  the Microdisc there (§12), rather than changing the RAM as well.
+- **A file that cannot be used is named, and the machine starts as it would
+  without the argument**, the settings file's `boot_tape` or `boot_disc` having
+  their turn, as with a line of the file that cannot be used. A Microdisc
+  with an empty drive only waits; a disc is probed before the Microdisc is turned on.
+- **The settings file is not changed.** The next start is as the file says, unless
+  *Save settings* is used, which writes what is in force (§12), as for a tape
+  put in from the menu; `menu_init`'s copy of the file stays the file's.
+
+**Tape is not auto-run**: the tape is in the deck, and CLOAD is the user's, as
+with `boot_tape`. A disc boots, as with `boot_disc`.
+
+`test_shellargs` holds the words to files as the shell writes them. Built
+2026-11-05; `-t` and `-d` checked on a Plus 2 by the owner 2026-11-06;
+`docs/milestones.md` has what was and was not checked.
 
 ---
 
@@ -1507,7 +1589,8 @@ milestone plants bugs to prove its tests bite (EL §11.1).
 | Field | lengths at 50 and 60 Hz; the switch between them; the snapshot point |
 | Keyboard | the sweep, every table entry through both ROMs, hold and gap with a too-fast control |
 | Media | tape trap and signal in both ROMs; recorder; snapshot round trip; the WD1793's every command against an in-memory disc, timed to the cycle by rotation, each with a control; the latch's map; Sedoric booted, used and formatting in both ROMs (`test_disc`) |
-| Port logic in the core | snapshot pool, status text, settings rewriter, keymap parser, BMP encoder |
+| Port logic in the core | snapshot pool, status text, settings rewriter (a `timezone` line survives a save, right or wrong), keymap parser, BMP encoder |
+| File times | `fattime` and `ds3231` against the system's `gmtime`, `tz` against its `localtime`; registers and zones that are not valid refused (§10.1) |
 
 ### 13.3 The real ROMs, and our own
 

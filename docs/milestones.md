@@ -4,6 +4,44 @@ What each milestone verified, on which board, on what date, and what was
 not checked, newest first. `design.md` §15.2 holds each milestone's scope
 and done-when criteria; this file keeps the full record.
 
+**After M16, the files' time without the shell, and what the `.uf2` says of
+itself** (`src/port/rtc.c`, `info.c`; `src/core/ds3231.c`, `tz.c`,
+`calendar.c`, `settings.c`; `cmake/version.cmake`), 2026-12-19, at the
+owner's request, taken from pico-jupiter-ace, which has it from pico-atom.
+Without the shell's clock, files are dated by a DS3231 on GP4/GP5 in the
+settings file's new `timezone` (design.md §10.1, §10.7). Both images carry
+their version, description and build date as binary info (§4.1). **Checked on
+the host:** all 37 tests pass, none skipped; `test_settings` fails when a
+save is let touch `timezone`, the control. **The firmware:** both builds,
+with and without the UART, clean under `-Werror`, Pico SDK 2.3.1; the chip's
+code is in the build without the UART only. `picotool` and the shell's own
+`bininfo.c` read the name, version, description and date back from the
+`.uf2`s. **On the board**, a Plus 2, on 2026-12-19, by the owner: the build
+that ships (`v1.1-1-g7250a1b`), run from the card with `timezone` set to
+`EST5EDT,M3.2.0,M11.1.0`: a file dated from the DS3231 in that zone, a file
+dated from the shell's clock, and `uf2info` in the shell, all correct. **Not
+checked:** the fixed date with neither clock.
+
+**After M16, the shell's command line** (`src/port/shellargs.*`, the
+`args_` functions in `src/port/card.c`, the declaration in `main.c`), on
+2026-11-05 at the owner's request (design.md §10.8). `picocalc_shell.h`
+taken again, verbatim, at the shell's `55f338ef`, which adds the arguments;
+the rest of the header changes only in its comments and includes. `-t` and `-d` as the
+shell's design has them, and this project's rules for what it was given.
+**Checked on the host:** `test_shellargs` passes, on files in the shell's
+format, in both flavours, with the longest path that fits and the next; four
+planted bugs (no case folding in DOS's, a glob's other matches named, the last of
+two taken, a switch taken as a file) each failed it, and were removed. The whole
+host suite passes, 35 of 35. **The firmware:** both builds, with and without the
+UART, clean under `-Werror`, Pico SDK 2.3.1; a script reading each UF2 as the
+shell's `find_args` does finds the record, named `pico-oric`, at `0x10022980`
+and `0x10021e80`. The text and the parsed paths cost 4,700 + 280 bytes of `.bss`. **On the board**, a Plus 2, by the owner, on 2026-11-06: started
+from the shell with `-t` and `-d`, it worked: the emulator read the options and
+the files. **Not checked:** which flavour it
+was in, a name that is not there or a word refused (the menu's row), `-d`
+on a 16K machine or without `microdis.rom`, and a power-on after, which must
+start as the file says.
+
 **After M16, the PicoCalc shell** (`third_party/picocalc-shell/`,
 `src/core/fattime.*`, `get_fattime()` in `src/port/diskio.c`, *Exit to
 shell* in `menu.c`), on 2026-10-28 at the owner's request (design.md
