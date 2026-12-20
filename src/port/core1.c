@@ -23,6 +23,7 @@
 #include "menu.h"
 #include "park.h"
 #include "roms.h"
+#include "rtc.h"
 #include "settingsio.h"
 #include "southbridge.h"
 #include "status.h"
@@ -113,6 +114,7 @@ static void boot_card(void) {
     display_status("");
     oric_config_t cfg;
     card_boot(&g_boot.settings, &g_boot.job, &cfg, g_boot.image, g_boot.eprom);
+    rtc_set_zone(&g_boot.settings.timezone);
     g_boot.want = cfg.rom;
     g_boot.ram = cfg.ram;
     g_boot.microdisc = cfg.microdisc;
@@ -176,7 +178,9 @@ void core1_main(void) {
      *    and `ram` are the machine (design.md §10.7). Core 0 is waiting,
      *    so this is a job at a boundary like any parked one (§4.5); the
      *    card is optional for the settings, and without one the defaults
-     *    stand. */
+     *    stand. The time is found first, as any write to the card is
+     *    stamped with it (§10.1). */
+    rtc_init();
     t0 = time_us_32();
     boot_card();
     g_bringup.card_us = time_us_32() - t0;

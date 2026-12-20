@@ -15,7 +15,9 @@ set(PICO_ORIC_CORE_SOURCES
     src/core/ay8912.c
     src/core/pcm.c
     src/core/bus.c
+    src/core/calendar.c
     src/core/cassette.c
+    src/core/ds3231.c
     src/core/fattime.c
     src/core/font.c
     src/core/font_fallback.c
@@ -35,6 +37,7 @@ set(PICO_ORIC_CORE_SOURCES
     src/core/status.c
     src/core/tap.c
     src/core/tape.c
+    src/core/tz.c
     src/core/ula.c
     src/core/via6522.c
     src/core/vsync.c
@@ -112,9 +115,10 @@ else()
     pico_oric_core_library()
     pico_oric_bench_library()
 
-    # The firmware's version, git describe --always --dirty, for the
-    # banner. A target that always runs, so it is taken at build time; the
-    # header only changes when the text does.
+    # The firmware's version, git describe --always --dirty, and the day's
+    # date, for the banner, the About page and info.c. A target that always
+    # runs, so it is taken at build time; the header only changes when the
+    # text does.
     set(PICO_ORIC_GENERATED ${CMAKE_BINARY_DIR}/generated)
     add_custom_target(pico_oric_version ALL
         COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_CURRENT_SOURCE_DIR}
@@ -180,6 +184,13 @@ else()
         target_include_directories(${target} PRIVATE src/port ${PICO_ORIC_GENERATED})
         target_compile_options(${target} PRIVATE ${PICO_ORIC_WARNINGS})
         add_dependencies(${target} pico_oric_version)
+
+        # What the .uf2 says of itself, to picotool and the PicoCalc
+        # shell's uf2info (info.c, design.md §4.1). Each image gives its
+        # description below, 30 characters at most, to stay on one row of
+        # uf2info's 40.
+        target_sources(${target} PRIVATE src/port/info.c)
+        target_compile_definitions(${target} PRIVATE PICO_NO_BI_PROGRAM_BUILD_DATE=1)
 
         # clk_peri does not follow clk_sys by default; the SPI baud and the
         # audio carrier are re-applied in code as well (hardware-notes.md §3).
@@ -253,8 +264,10 @@ else()
         src/port/menu.c
         src/port/park.c
         src/port/roms.c
+        src/port/rtc.c
         src/port/sd.c
         src/port/settingsio.c
+        src/port/shellargs.c
         src/port/shotio.c
         src/port/snapio.c
         src/port/southbridge.c
@@ -263,7 +276,9 @@ else()
         src/port/textpage.c
     )
     pico_oric_firmware(pico-oric)
-    # picocalc_shell.h, the shell's return call and its time (design.md §12).
+    pico_set_program_description(pico-oric "Oric-1 and Atmos emulator")
+    # picocalc_shell.h, the shell's return call, its time and its arguments
+    # (design.md §12, §10.8).
     target_include_directories(pico-oric SYSTEM PRIVATE third_party/picocalc-shell)
 
     # The machine a build boots (design.md §4.1), over the Atmos 48K
@@ -338,6 +353,7 @@ else()
         src/port/bench_main.c
     )
     pico_oric_firmware(pico-oric-bench)
+    pico_set_program_description(pico-oric-bench "pico-oric's 6502 alone, timed")
     target_link_libraries(pico-oric-bench pico_oric_bench)
     set(PICO_ORIC_DORMANN ${CMAKE_CURRENT_SOURCE_DIR}/test/suites/6502_functional_test.bin)
     if (EXISTS ${PICO_ORIC_DORMANN})

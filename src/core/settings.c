@@ -120,12 +120,14 @@ static settings_status_t layout(settings_t *s, const char *v) {
 /* Every setting the file may give, in §10.7's order. Only the boot tape
  * and disc may be left empty, meaning none. */
 enum { K_ROM, K_RAM, K_MICRODISC, K_VSYNC_HACK, K_DRIVE0, K_DRIVE3 = K_DRIVE0 + 3, K_VOLUME,
-       K_PERF, K_STATUS, K_BACKLIGHT, K_LAYOUT, K_FAST_TAPE, K_BOOT_TAPE, K_BOOT_DISC, K_COUNT };
+       K_PERF, K_STATUS, K_BACKLIGHT, K_LAYOUT, K_FAST_TAPE, K_BOOT_TAPE, K_BOOT_DISC, K_TIMEZONE,
+       K_COUNT };
 _Static_assert(K_DRIVE3 - K_DRIVE0 + 1 == ORIC_DISC_DRIVES, "a key for each drive");
 
 static const char *const k_names[K_COUNT] = {
     "rom", "ram", "microdisc", "vsync_hack", "drive0", "drive1", "drive2", "drive3", "volume",
     "perf", "status", "backlight", "layout", "fast_tape", "boot_tape", "boot_disc",
+    "timezone",
 };
 
 static settings_status_t apply(settings_t *s, unsigned k, const char *v) {
@@ -145,6 +147,7 @@ static settings_status_t apply(settings_t *s, unsigned k, const char *v) {
     case K_FAST_TAPE: return on_off(v, &s->fast_tape);
     case K_BOOT_TAPE: return path(v, s->boot_tape);
     case K_BOOT_DISC: return path(v, s->boot_disc);
+    case K_TIMEZONE:  return tz_parse(v, &s->timezone) ? SET_OK : SET_BAD_VALUE;
     }
     return SET_UNKNOWN;
 }
@@ -237,6 +240,12 @@ const char *settings_status_str(settings_status_t st) {
 
 /* ---- saving the menu's settings (§12) ------------------------------------- */
 
+/* The menu does not set the zone, so a save leaves its line alone, a
+ * refused one too. */
+static bool saved_key(unsigned k) {
+    return k != K_TIMEZONE;
+}
+
 /* A bare name is in `dir`; FAT's names are the same in either case. */
 static bool same_path(const char *dir, const char *a, const char *b) {
     char pa[ORIC_PATH_MAX + 16], pb[ORIC_PATH_MAX + 16];
@@ -259,6 +268,7 @@ static bool same_path(const char *dir, const char *a, const char *b) {
 /* b is the settings being saved, whose backlight of 0 says "the file's,
  * whatever it is": equal to anything, so the line is kept. */
 static bool key_equal(unsigned k, const settings_t *a, const settings_t *b) {
+    if (!saved_key(k)) return true;
     switch (k) {
     case K_ROM:       return a->rom == b->rom;
     case K_RAM:       return a->ram == b->ram;
@@ -403,7 +413,7 @@ settings_status_t settings_rewrite(const char *text, size_t len, const settings_
         settings_status_t st = classify(&line_says, text + at, n, &seen, &key);
         if (st == SET_DUPLICATE) return SET_DUPLICATE;
         bool applies = st == SET_OK && key < K_COUNT;
-        bool bad = st == SET_BAD_VALUE && key < K_COUNT;
+        bool bad = st == SET_BAD_VALUE && key < K_COUNT && saved_key(key);
         /* A backlight of 0 is "leave it", which no line can say: a
          * refused one has nothing to be replaced with, and is made a
          * comment like one beside the key's own line. */

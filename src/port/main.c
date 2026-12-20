@@ -30,9 +30,13 @@
 #include "keymatrix.h"
 #include "log.h"
 #include "oric.h"
+#include "picocalc_shell.h"
 #include "pico_oric_version.h"
 #include "roms.h"
 #include "settingsio.h"
+
+/* The shell gives this program its command line (design.md §10.8). */
+PICOCALC_SHELL_TAKES_ARGS("pico-oric");
 
 /* The guest lives in .bss, not the heap: src/core/ has no allocator, and
  * keeping it static is what makes the §3.3 budget a link-time fact. */

@@ -5,6 +5,7 @@ set(PICO_ORIC_HOST_TESTS
     test_audio
     test_ay8912
     test_bus
+    test_ds3231
     test_fattime
     test_field
     test_keymap
@@ -19,6 +20,7 @@ set(PICO_ORIC_HOST_TESTS
     test_ula
     test_via6522
     test_vsync
+    test_tz
 )
 
 foreach(t ${PICO_ORIC_HOST_TESTS})
@@ -131,3 +133,14 @@ target_include_directories(test_audio_port BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE
     ${CMAKE_SOURCE_DIR}/src/port ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(test_audio_port PRIVATE ${PICO_ORIC_WARNINGS})
 add_test(NAME test_audio_port COMMAND test_audio_port)
+
+# The shell's words (design.md §10.8): the port's parser, over the shell's
+# header, verbatim, with declarations for what that header includes.
+add_executable(test_shellargs test_shellargs.c ${CMAKE_SOURCE_DIR}/src/port/shellargs.c)
+target_link_libraries(test_shellargs PRIVATE pico_oric_core)
+target_include_directories(test_shellargs PRIVATE ${CMAKE_SOURCE_DIR}/src/port
+    ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(test_shellargs SYSTEM PRIVATE
+    ${CMAKE_SOURCE_DIR}/third_party/picocalc-shell ${CMAKE_CURRENT_SOURCE_DIR}/shell_sdk)
+target_compile_options(test_shellargs PRIVATE ${PICO_ORIC_WARNINGS})
+add_test(NAME test_shellargs COMMAND test_shellargs)

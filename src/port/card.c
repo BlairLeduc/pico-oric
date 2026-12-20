@@ -14,9 +14,11 @@
 #include "handoff.h"
 #include "keymapio.h"
 #include "log.h"
+#include "picocalc_shell.h"
 #include "sd.h"
 #include "settingsio.h"
 #include "sha1.h"
+#include "shellargs.h"
 #include "storage.h"
 #include "tapeio.h"
 
@@ -257,6 +259,66 @@ static void boot_disc(const settings_t *s) {
               err ? err : "");
 }
 
+/* What the shell's command line asks of this start (design.md §10.8): its
+ * file read and removed, as it is good for one start. Before the settings
+ * only because it must go whatever they say; the problems are named after
+ * them, since a load clears the first one kept. */
+static shellargs_t s_args;
+static char        s_args_text[PICOCALC_SHELL_ARGS_SIZE];
+
+static void args_take(void) {
+    memset(&s_args, 0, sizeof s_args);
+    FIL f;
+    if (f_open(&f, PICOCALC_SHELL_ARGS_FILE, FA_READ) != FR_OK) return;
+    UINT got = 0;
+    bool fits = f_size(&f) <= sizeof s_args_text;
+    FRESULT fr = fits ? f_read(&f, s_args_text, sizeof s_args_text, &got) : FR_OK;
+    f_close(&f);
+    FRESULT gone = f_unlink(PICOCALC_SHELL_ARGS_FILE);
+    if (gone != FR_OK) log_core1("  card         : %s not removed (FatFs %d)\n",
+                                 PICOCALC_SHELL_ARGS_FILE, gone);
+    if (fits && fr == FR_OK) shellargs_parse(s_args_text, got, &s_args);
+}
+
+/* The machine for a disc asked for: the Microdisc on for this start, whatever
+ * the file says. A disc that cannot go in asks for nothing, and the machine
+ * starts as it would without it, since a Microdisc with its drive empty
+ * only waits. */
+static void args_machine(oric_config_t *cfg) {
+    if (s_args.what[0]) settingsio_fail(s_args.what, s_args.why);
+    if (!s_args.disc[0]) return;
+    const char *err = cfg->ram == ORIC_RAM_48K ? discio_probe(s_args.disc, NULL, NULL)
+                                               : "the Microdisc needs 48K";
+    if (err) {
+        settingsio_fail("disc argument", err);
+        s_args.disc[0] = 0;
+    } else {
+        cfg->microdisc = true;
+    }
+}
+
+/* The tape and disc asked for, into the deck and drive 0. True if it went
+ * in; otherwise the file's boot_tape or boot_disc has its turn, as it does
+ * with no argument. These win over a build's PICO_ORIC_BOOT_TAPE and
+ * _DISC too: someone typed them for this start. */
+static bool args_tape(void) {
+    if (!s_args.tape[0]) return false;
+    const char *err = tapeio_insert(s_args.tape);
+    log_core1("  card         : argument %s%s%s\n", s_args.tape, err ? ": " : " in the deck",
+              err ? err : "");
+    if (err) settingsio_fail("tape argument", err);
+    return !err;
+}
+
+static bool args_disc(void) {
+    if (!s_args.disc[0]) return false;
+    const char *err = discio_insert(NULL, 0, s_args.disc);
+    log_core1("  card         : argument %s%s%s\n", s_args.disc, err ? ": " : " in drive 0",
+              err ? err : "");
+    if (err) settingsio_fail("disc argument", err);
+    return !err;
+}
+
 /* The card's layouts, and the one the file names (design.md §9.4); a
  * boot_tape or boot_disc that a layout names may choose another after
  * it. */
@@ -282,14 +344,16 @@ void card_boot(settings_t *s, card_job_t *j, oric_config_t *cfg,
         cfg->microdisc = false;   /* no card, no EPROM */
         return;
     }
+    args_take();
     /* The settings first: `rom` says which ROM to load (§10.7). */
     uint32_t t0 = time_us_32();
     settingsio_load(s);
     j->settings_us = time_us_32() - t0;
     boot_machine(s, cfg);
+    args_machine(cfg);
     boot_drives(s);
     boot_layout(s);
-    boot_tape(s);
+    if (!args_tape()) boot_tape(s);
     card_roms_mounted(j, cfg->rom, image);
     if (cfg->microdisc && !card_eprom(j, eprom)) {
         cfg->microdisc = false;
@@ -297,7 +361,7 @@ void card_boot(settings_t *s, card_job_t *j, oric_config_t *cfg,
         log_core1("  card         : the Microdisc is off: no %s by its SHA-1\n",
                   romset_images[ROM_MICRODISC].file);
     }
-    if (cfg->microdisc) boot_disc(s);
+    if (cfg->microdisc && !args_disc()) boot_disc(s);
     storage_unmount();
 }
 
