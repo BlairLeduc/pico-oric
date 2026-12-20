@@ -297,8 +297,9 @@ From `hardware-notes.md` §10. Each one cost real debugging time on a sibling:
   then a DS3231 on GP4/GP5 in the settings file's `timezone` (a POSIX TZ
   string, `tz.c`; UTC by default), then 2026-01-01 00:00. The chip is read
   once, at boot, and only with `PICO_ORIC_UART=OFF`: the development build
-  has UART1 on its pins. Neither clock is ever set. Not yet checked on a
-  board here.
+  has UART1 on its pins. Neither clock is ever set. The owner ran it on a
+  Plus 2 on 2026-12-19 and reported that it works; which clock dated the
+  files was not recorded.
 - **The `.uf2` describes itself** (`info.c`, design.md §4.1): name, version,
   description and build date as binary info, for `picotool info` and the
   shell's `uf2info`. The version and date come from `cmake/version.cmake` at

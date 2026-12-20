@@ -1060,8 +1060,10 @@ the chip.
 With neither clock, the stamp is 2026-01-01 00:00, the date `FF_FS_NORTC`
 gave before. `test_ds3231` checks the decoding against `gmtime` across
 2000–2199, and that what is not a time is refused; `test_tz` checks the
-zones against the system's `localtime` over 2000–2037. **Not checked on a
-board here:** the DS3231, `timezone` and the fixed date.
+zones against the system's `localtime` over 2000–2037. The owner ran the
+build that ships on a Plus 2 on 2026-12-19, with `timezone` set, and reported
+that it works; which clock dated the files was not recorded
+(`docs/milestones.md`). Not checked: the fixed date.
 
 ### 10.2 ROMs
 

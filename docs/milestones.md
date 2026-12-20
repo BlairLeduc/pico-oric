@@ -16,9 +16,12 @@ save is let touch `timezone`, the control. **The firmware:** both builds,
 with and without the UART, clean under `-Werror`, Pico SDK 2.3.1; the chip's
 code is in the build without the UART only. `picotool` and the shell's own
 `bininfo.c` read the name, version, description and date back from the
-`.uf2`s. **Not checked on a board:** any of it: the DS3231 read, a file's
-date from it in `timezone`, the fixed date with neither clock, a stamp from
-the shell's clock since `get_fattime()` moved, and `uf2info` in the shell.
+`.uf2`s. **On the board**, a Plus 2, on 2026-12-19, by the owner: the build
+that ships (`v1.1-1-g7250a1b`), run from the card with `timezone` set to
+`EST5EDT,M3.2.0,M11.1.0`, works. The report was of the whole, and did not say
+which clock dated the files. **Not recorded separately:** a file's date from
+the DS3231 in `timezone`, one from the shell's clock since `get_fattime()`
+moved, the fixed date with neither clock, and `uf2info` in the shell.
 
 **After M16, the shell's command line** (`src/port/shellargs.*`, the
 `args_` functions in `src/port/card.c`, the declaration in `main.c`), on
